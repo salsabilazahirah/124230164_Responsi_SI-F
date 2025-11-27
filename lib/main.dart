@@ -14,8 +14,8 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'Space Flight App',
-      theme: ThemeData(primarySwatch: Colors.blue, useMaterial3: true),
+      title: 'Restaurant App',
+      theme: ThemeData(primarySwatch: Colors.purple, useMaterial3: true),
       home: const CheckAuth(),
     );
   }

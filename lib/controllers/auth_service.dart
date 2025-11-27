@@ -1,108 +1,82 @@
-import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../models/data_model.dart';
+import 'dart:convert';
 
 class AuthService {
   static const String _keyUsername = 'username';
   static const String _keyIsLogin = 'isLogin';
+  static const String _keyUsers = 'users';
 
-  // Simpan data login
   Future<void> login(String username) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyUsername, username);
     await prefs.setBool(_keyIsLogin, true);
   }
 
-  // Cek apakah user sudah login
   Future<bool> isLoggedIn() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(_keyIsLogin) ?? false;
   }
 
-  // Ambil username
   Future<String?> getUsername() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_keyUsername);
   }
 
-  // Logout (Hapus sesi)
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
   }
 
-  // Register user (simpan username)
-  Future<void> register(String username) async {
+  Future<void> register(String username, String email, String password) async {
     final prefs = await SharedPreferences.getInstance();
-    // Simpan username ke daftar user (list)
-    List<String> users = prefs.getStringList('users') ?? [];
-    if (!users.contains(username)) {
-      users.add(username);
-      await prefs.setStringList('users', users);
-    }
+    List<String> usersData = prefs.getStringList(_keyUsers) ?? [];
+    Map<String, String> userData = {
+      'username': username,
+      'email': email,
+      'password': password,
+    };
+    usersData.add(jsonEncode(userData));
+    await prefs.setStringList(_keyUsers, usersData);
   }
 
-  // Cek apakah username sudah terdaftar
   Future<bool> isRegistered(String username) async {
     final prefs = await SharedPreferences.getInstance();
-    List<String> users = prefs.getStringList('users') ?? [];
-    return users.contains(username);
-  }
-
-  // Favorite
-  Future<List<int>> getFavoriteIds() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getStringList('favorite_ids')?.map(int.parse).toList() ?? [];
-  }
-
-  Future<void> addFavorite(int id) async {
-    final prefs = await SharedPreferences.getInstance();
-    List<String> ids = prefs.getStringList('favorite_ids') ?? [];
-    if (!ids.contains(id.toString())) {
-      ids.add(id.toString());
-      await prefs.setStringList('favorite_ids', ids);
+    List<String> usersData = prefs.getStringList(_keyUsers) ?? [];
+    for (String userDataString in usersData) {
+      Map<String, dynamic> userData = jsonDecode(userDataString);
+      if (userData['username'] == username) {
+        return true;
+      }
     }
+    return false;
   }
 
-  Future<void> removeFavorite(int id) async {
+  Future<bool> validateLogin(String username, String password) async {
     final prefs = await SharedPreferences.getInstance();
-    List<String> ids = prefs.getStringList('favorite_ids') ?? [];
-    ids.remove(id.toString());
-    await prefs.setStringList('favorite_ids', ids);
-  }
-
-  Future<bool> isFavorite(int id) async {
-    final prefs = await SharedPreferences.getInstance();
-    List<String> ids = prefs.getStringList('favorite_ids') ?? [];
-    return ids.contains(id.toString());
-  }
-
-  Future<void> saveFavoriteData(Restaurants data) async {
-    final prefs = await SharedPreferences.getInstance();
-    List<String> datas = prefs.getStringList('favorite_data') ?? [];
-    if (!datas.any((d) => jsonDecode(d)['id'] == data.id)) {
-      datas.add(jsonEncode({
-        'id': data.id,
-        'name' : data.name,
-        'description' : data.description,
-        'pictureId' : data.pictureId,
-        'city' : data.city,
-        'rating' : data.rating,
-      }));
-      await prefs.setStringList('favorite_data', datas);
+    List<String> usersData = prefs.getStringList(_keyUsers) ?? [];
+    for (String userDataString in usersData) {
+      Map<String, dynamic> userData = jsonDecode(userDataString);
+      if (userData['username'] == username &&
+          userData['password'] == password) {
+        return true;
+      }
     }
+    return false;
   }
 
-  Future<void> removeFavoriteData(int id) async {
+  Future<Map<String, String>?> getUserData(String username) async {
     final prefs = await SharedPreferences.getInstance();
-    List<String> datas = prefs.getStringList('favorite_data') ?? [];
-    datas.removeWhere((d) => jsonDecode(d)['id'] == id);
-    await prefs.setStringList('favorite_data', datas);
-  }
-
-  Future<List<Restaurants>> getFavoriteData() async {
-    final prefs = await SharedPreferences.getInstance();
-    List<String> datas = prefs.getStringList('favorite_data') ?? [];
-    return datas.map((d) => Restaurants.fromJson(jsonDecode(d))).toList();
+    List<String> usersData = prefs.getStringList(_keyUsers) ?? [];
+    for (String userDataString in usersData) {
+      Map<String, dynamic> userData = jsonDecode(userDataString);
+      if (userData['username'] == username) {
+        return {
+          'username': userData['username'],
+          'email': userData['email'],
+          'password': userData['password'],
+        };
+      }
+    }
+    return null;
   }
 }

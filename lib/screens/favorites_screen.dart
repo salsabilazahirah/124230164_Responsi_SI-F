@@ -1,114 +1,145 @@
 import 'package:flutter/material.dart';
-import '../models/data_model.dart';
-import '../controllers/auth_service.dart';
+import '../controllers/favorite_service.dart';
+import 'detail_screen.dart';
 
-class FavoritesScreen extends StatefulWidget {
-  const FavoritesScreen({super.key});
+class FavouriteScreen extends StatefulWidget {
+  const FavouriteScreen({super.key});
 
   @override
-  State<FavoritesScreen> createState() => _FavoritesScreenState();
+  State<FavouriteScreen> createState() => _FavouriteScreenState();
 }
 
-class _FavoritesScreenState extends State<FavoritesScreen> {
-  List<Restaurants> favorites = [];
+class _FavouriteScreenState extends State<FavouriteScreen> {
+  final FavouriteService _favouriteController = FavouriteService();
+  List<Map<String, dynamic>> _favourites = [];
+  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    _loadFavorites();
+    _loadFavourites();
   }
 
-  Future<void> _loadFavorites() async {
-    final favs = await AuthService().getFavoriteData();
+  Future<void> _loadFavourites() async {
+    final favourites = await _favouriteController.getAllFavourites();
     setState(() {
-      favorites = favs;
+      _favourites = favourites;
+      _isLoading = false;
     });
   }
 
-  Future<void> _removeFavorite(int id) async {
-    await AuthService().removeFavorite(id);
-    await AuthService().removeFavoriteData(id);
-    await _loadFavorites();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Removed from favorites'),
-        backgroundColor: const Color(0xFF6C63FF),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
+  Future<void> _removeFromFavourite(String id, String name) async {
+    await _favouriteController.removeFromFavourite(id);
+    _loadFavourites();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$name dihapus dari favourite'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFE8E7F5),
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: const Text(
-          'Favorites',
-          style: TextStyle(color: Color(0xFF6C63FF)),
+        backgroundColor: Color(0xFFFF6B9D),
+        title: const Text('Favourite', style: TextStyle(color: Colors.white)),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () {
+            Navigator.pop(context); // kembali ke HomeScreen
+          },
         ),
-        centerTitle: true,
+        elevation: 4,
       ),
-      body: favorites.isEmpty
-          ? const Center(
-              child: Text(
-                'No favorites yet',
-                style: TextStyle(fontSize: 16, color: Colors.grey),
-              ),
-            )
-          : ListView.builder(
-              itemCount: favorites.length,
-              itemBuilder: (context, index) {
-                final item = favorites[index];
-                return Dismissible(
-                  key: Key(item.id.toString()),
-                  direction: DismissDirection.endToStart,
-                  background: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    color: const Color(0xFF6C63FF),
-                    child: const Icon(Icons.delete, color: Colors.white),
-                  ),
-                  onDismissed: (direction) {
-                    _removeFavorite(item.id);
-                  },
-                  child: Card(
-                    margin: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 8,
+      body:
+          _isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _favourites.isEmpty
+              ? const Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.favorite_border, size: 80, color: Colors.grey),
+                    SizedBox(height: 16),
+                    Text(
+                      'Belum ada favourite',
+                      style: TextStyle(fontSize: 18, color: Colors.grey),
                     ),
+                  ],
+                ),
+              )
+              : ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: _favourites.length,
+                itemBuilder: (context, index) {
+                  final item = _favourites[index];
+                  return Card(
+                    elevation: 4,
+                    margin: const EdgeInsets.only(bottom: 12),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: ListTile(
-                      leading: item.pictureId.isNotEmpty
-                          ? ClipRRect(
-                              borderRadius: BorderRadius.circular(8),
-                              child: Image.network(
-                                item.pictureId,
-                                width: 48,
-                                height: 48,
-                                fit: BoxFit.cover,
+                      leading: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network(
+                          'https://restaurant-api.dicoding.dev/images/small/${item['pictureId']}',
+                          width: 60,
+                          height: 60,
+                          fit: BoxFit.cover,
+                          errorBuilder:
+                              (ctx, _, __) => Container(
+                                width: 60,
+                                height: 60,
+                                color: Colors.grey[300],
+                                child: const Icon(Icons.image),
                               ),
-                            )
-                          : const Icon(
-                              Icons.image_not_supported,
-                              color: Color(0xFF6C63FF),
-                            ),
-                      title: Text(
-                        item.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      subtitle: Text(item.description),
+                      title: Text(
+                        item['name'] ?? 'No Name',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: Row(
+                        children: [
+                          Icon(Icons.location_on, size: 16, color: Colors.grey),
+                          const SizedBox(width: 4),
+                          Text(item['city'] ?? 'Unknown'),
+                          const SizedBox(width: 16),
+                          Icon(Icons.star, size: 16, color: Colors.amber),
+                          const SizedBox(width: 4),
+                          Text(item['rating']?.toString() ?? '0'),
+                        ],
+                      ),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete, color: Colors.red),
+                        onPressed: () {
+                          _removeFromFavourite(
+                            item['id'],
+                            item['name'] ?? 'Restoran',
+                          );
+                        },
+                      ),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder:
+                                (context) =>
+                                    DetailScreen(restaurantId: item['id']),
+                          ),
+                        ).then((_) => _loadFavourites());
+                      },
                     ),
-                  ),
-                );
-              },
-            ),
+                  );
+                },
+              ),
     );
   }
 }

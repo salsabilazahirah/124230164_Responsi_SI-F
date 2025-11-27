@@ -1,254 +1,204 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:latihanresponsi2/controllers/api_service.dart';
+import 'package:latihanresponsi2/controllers/favorite_service.dart';
+import '../controllers/api_service.dart';
 import '../models/data_model.dart';
-import '../controllers/auth_service.dart';
+import '../controllers/favorite_service.dart';
 
-class DetailScreen extends StatelessWidget {
-  final Restaurants data;
-  final Color categoryColor;
+class DetailScreen extends StatefulWidget {
+  final String restaurantId;
+  const DetailScreen({super.key, required this.restaurantId});
 
-  const DetailScreen({
-    super.key,
-    required this.data,
-    required this.categoryColor,
-  });
+  @override
+  State<DetailScreen> createState() => _DetailScreenState();
+}
 
-  Future<void> _launchURL(String url) async {
-    final Uri uri = Uri.parse(url);
-    if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      throw Exception('Could not launch $url');
+class _DetailScreenState extends State<DetailScreen> {
+  late Future<RestaurantDetail> _futureDetail;
+  final ApiService _apiController = ApiService();
+  final FavouriteService _favouriteController = FavouriteService();
+  bool _isFavourite = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _futureDetail = _apiController.fetchRestaurantDetail(widget.restaurantId);
+    _checkFavourite();
+  }
+
+  Future<void> _checkFavourite() async {
+    bool fav = await _favouriteController.isFavourite(widget.restaurantId);
+    setState(() {
+      _isFavourite = fav;
+    });
+  }
+
+  Future<void> _toggleFavourite(RestaurantDetail detail) async {
+    if (_isFavourite) {
+      await _favouriteController.removeFromFavourite(detail.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${detail.name} dihapus dari favourite'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } else {
+      await _favouriteController.addToFavourite({
+        'id': detail.id,
+        'name': detail.name,
+        'pictureId': detail.pictureId,
+        'city': detail.city,
+        'rating': detail.rating,
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${detail.name} ditambahkan ke favourite'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
     }
+    _checkFavourite();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFE8E7F5),
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            expandedHeight: 300,
-            pinned: true,
-            backgroundColor: categoryColor,
-            leading: Container(
-              margin: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.3),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: IconButton(
-                icon: const Icon(Icons.arrow_back, color: Colors.white),
-                onPressed: () => Navigator.pop(context),
-              ),
-            ),
-            flexibleSpace: FlexibleSpaceBar(
-              background: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (data.pictureId.isNotEmpty)
-                    Image.network(
-                      data.pictureId,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          color: categoryColor.withOpacity(0.3),
-                          child: Icon(
-                            Icons.image_not_supported,
-                            size: 80,
-                            color: categoryColor,
-                          ),
-                        );
-                      },
-                    )
-                  else
-                    Container(
-                      color: categoryColor.withOpacity(0.3),
-                      child: Icon(
-                        Icons.image_not_supported,
-                        size: 80,
-                        color: categoryColor,
-                      ),
-                    ),
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withOpacity(0.7),
-                        ],
-                      ),
-                    ),
+      appBar: AppBar(
+        title: const Text("Detail Restoran"),
+        actions: [
+          FutureBuilder<RestaurantDetail>(
+            future: _futureDetail,
+            builder: (context, snapshot) {
+              if (snapshot.hasData) {
+                return IconButton(
+                  onPressed: () => _toggleFavourite(snapshot.data!),
+                  icon: Icon(
+                    _isFavourite ? Icons.favorite : Icons.favorite_border,
+                    color: _isFavourite ? Color(0xFFFF6B9D) : null,
                   ),
-                ],
-              ),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: Container(
-              decoration: const BoxDecoration(color: Color(0xFFE8E7F5)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.only(
-                        topLeft: Radius.circular(32),
-                        topRight: Radius.circular(32),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: categoryColor.withOpacity(0.2),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            data.name,
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: categoryColor,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          data.name,
-                          style: const TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1A1A2E),
-                            height: 1.3,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        Container(
-                          width: double.infinity,
-                          height: 1,
-                          color: Colors.grey[200],
-                        ),
-                        const SizedBox(height: 24),
-                        const Text(
-                          'Summary',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1A1A2E),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          data.description,
-                          style: TextStyle(
-                            fontSize: 16,
-                            color: Colors.grey[700],
-                            height: 1.6,
-                          ),
-                        ),
-                        const SizedBox(height: 32),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 56,
-                          child: ElevatedButton(
-                            onPressed: () => _launchURL(data.name),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: categoryColor,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              elevation: 0,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: const [
-                                Text(
-                                  'Read Full Article',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                                SizedBox(width: 8),
-                                Icon(Icons.open_in_new, size: 20),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+                );
+              }
+              return const SizedBox.shrink();
+            },
           ),
         ],
       ),
-      floatingActionButton: FutureBuilder<bool>(
-        future: AuthService().isFavorite(data.id),
+      body: FutureBuilder<RestaurantDetail>(
+        future: _futureDetail,
         builder: (context, snapshot) {
-          final isFav = snapshot.data ?? false;
-          return FloatingActionButton(
-            backgroundColor: categoryColor,
-            onPressed: () async {
-              if (isFav) {
-                await AuthService().removeFavorite(data.id);
-                await AuthService().removeFavoriteData(data.id);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Removed from favorites')),
-                );
-              } else {
-                await AuthService().addFavorite(data.id);
-                await AuthService().saveFavoriteData(data);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Added to favorites')),
-                );
-              }
-              (context as Element).markNeedsBuild();
-            },
-            child: Icon(
-              isFav ? Icons.favorite : Icons.favorite_border,
-              color: Colors.white,
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          } else if (snapshot.hasError) {
+            return Center(child: Text("Error: ${snapshot.error}"));
+          } else if (!snapshot.hasData) {
+            return const Center(child: Text("Data tidak ditemukan"));
+          }
+
+          final r = snapshot.data!;
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Image.network(
+                  'https://restaurant-api.dicoding.dev/images/medium/${r.pictureId}',
+                  width: double.infinity,
+                  height: 200,
+                  fit: BoxFit.cover,
+                  errorBuilder:
+                      (ctx, _, __) =>
+                          Container(height: 200, color: Colors.grey),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        r.name,
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Icon(Icons.location_on, size: 16, color: Colors.grey),
+                          SizedBox(width: 4),
+                          Text('${r.address}, ${r.city}'),
+                          Spacer(),
+                          Chip(
+                            label: Text(r.rating.toString()),
+                            avatar: Icon(
+                              Icons.star,
+                              color: Colors.yellow,
+                              size: 16,
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        children:
+                            r.categories
+                                .map((cat) => Chip(label: Text(cat)))
+                                .toList(),
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        "Deskripsi:",
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Text(r.description),
+                      SizedBox(height: 12),
+                      Text(
+                        "Menu Makanan:",
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Wrap(
+                        spacing: 8,
+                        children:
+                            r.foods
+                                .map((food) => Chip(label: Text(food)))
+                                .toList(),
+                      ),
+                      SizedBox(height: 12),
+                      Text(
+                        "Menu Minuman:",
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      Wrap(
+                        spacing: 8,
+                        children:
+                            r.drinks
+                                .map((drink) => Chip(label: Text(drink)))
+                                .toList(),
+                      ),
+                      SizedBox(height: 12),
+                      Text(
+                        "Customer Reviews:",
+                        style: TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      ...r.customerReviews.map(
+                        (rev) => ListTile(
+                          title: Text(rev['name']),
+                          subtitle: Text(rev['review']),
+                          trailing: Text(rev['date']),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           );
         },
       ),
     );
-  }
-
-  String _formatDate(String dateStr) {
-    try {
-      final date = DateTime.parse(dateStr);
-      final months = [
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'May',
-        'Jun',
-        'Jul',
-        'Aug',
-        'Sep',
-        'Oct',
-        'Nov',
-        'Dec',
-      ];
-      return '${months[date.month - 1]} ${date.day}, ${date.year}';
-    } catch (e) {
-      return dateStr;
-    }
   }
 }

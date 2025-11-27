@@ -15,7 +15,7 @@ class _MainScreenState extends State<MainScreen> {
 
   final List<Widget> _screens = [
     const HomeScreen(),
-    const FavoritesScreen(),
+    const FavouriteScreen(),
     const ProfileScreen(),
   ];
 
